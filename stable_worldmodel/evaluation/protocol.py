@@ -33,12 +33,10 @@ class EvaluationTask:
 
     Reacher clips each absolute joint error minus tolerance at zero, wrapping
     only the shoulder, and bounds their L2 norm ``r`` as
-    ``r / (r + threshold)`` (unitless). PushT takes the maximum of
-    tolerance-normalized position and wrapped-angle errors: ``g_T`` uses
-    the T origin, while ``g_F`` uses the full pusher/T position. Its unitless
-    distance is ``1 + g_T / (1 + g_T)`` for ``g_T >= 1``, otherwise
-    ``g_F / (1 + g_F)``. PushT distance remains positive inside success;
-    success checks and full-state restoration are unchanged.
+    ``r / (r + threshold)`` (unitless). PushT uses ``vertex_rms_max``, the
+    maximum of the RMS displacement of corresponding T vertices and the
+    pusher's distance to its goal, in pixels. PushT success uses the full
+    pusher/T position error and the wrapped T angle error.
     """
 
     environment_seed: int

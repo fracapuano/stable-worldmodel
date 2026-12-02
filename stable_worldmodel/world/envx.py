@@ -244,28 +244,21 @@ class _Engine:
             success = distance < contract['threshold']
         elif self.name == 'reacher':
             delta = values - goals
+            threshold = contract['threshold']
             # Only the shoulder is periodic; the wrist has joint limits.
             shoulder = jnp.arctan2(jnp.sin(delta[:, 0]), jnp.cos(delta[:, 0]))
-            distance = jnp.maximum(jnp.abs(shoulder), jnp.abs(delta[:, 1]))
-            success = distance < contract['threshold']
-            shoulder_error = jnp.maximum(
-                jnp.abs(shoulder) - contract['threshold'], 0
+            shoulder_error = jnp.abs(shoulder)
+            wrist_error = jnp.abs(delta[:, 1])
+            outside = jnp.hypot(
+                jnp.maximum(shoulder_error - threshold, 0),
+                jnp.maximum(wrist_error - threshold, 0),
             )
-            wrist_error = jnp.maximum(
-                jnp.abs(delta[:, 1]) - contract['threshold'], 0
-            )
-            distance = jnp.hypot(shoulder_error, wrist_error)
-            distance = distance / (distance + contract['threshold'])
+            distance = outside / (outside + threshold)
+            success = jnp.maximum(shoulder_error, wrist_error) < threshold
         elif self.name == 'cube':
             distance = jnp.linalg.norm(values - goals[:, :3], axis=-1)
             success = distance <= contract['threshold']
         else:
-            position = jnp.linalg.norm(values[:, :4] - goals[:, :4], axis=-1)
-            angle = jnp.mod(jnp.abs(values[:, 4] - goals[:, 4]), 2 * jnp.pi)
-            angle = jnp.minimum(angle, 2 * jnp.pi - angle)
-            success = (position < contract['position_threshold']) & (
-                angle < contract['angle_threshold']
-            )
             import jax
             from envx.pusht.geometry import tee_vertices
 
@@ -279,6 +272,12 @@ class _Engine:
                 values[:, :2] - goals[:, :2], axis=-1
             )
             distance = jnp.maximum(tee_rms, pusher_distance)
+            position = jnp.linalg.norm(values[:, :4] - goals[:, :4], axis=-1)
+            angle = jnp.mod(jnp.abs(values[:, 4] - goals[:, 4]), 2 * jnp.pi)
+            angle = jnp.minimum(angle, 2 * jnp.pi - angle)
+            success = (position < contract['position_threshold']) & (
+                angle < contract['angle_threshold']
+            )
         return values, distance, success
 
     def _run(self, inputs, contract, actions, limits, initial_state=None):

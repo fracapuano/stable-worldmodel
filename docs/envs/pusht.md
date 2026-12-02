@@ -28,7 +28,7 @@ world = swm.World('swm/PushT-v1', num_envs=4, image_shape=(128, 128))
 | Action Space | `Box(-1, 1, shape=(2,))` — 2D relative velocity control |
 | Observation Space | `Dict(proprio=(4,), state=(7,))` |
 | Reward | Negative distance to goal state (higher is better) |
-| EnvX task distance | In pixels: the maximum of the RMS displacement of corresponding T vertices and the pusher’s distance to its goal. |
+| EnvX task distance | `vertex_rms_max`, the maximum of the RMS displacement of corresponding T vertices and the pusher’s distance to its goal, in pixels. |
 | Episode Length | 200 steps (default) |
 | Render Size | 224×224 (configurable) |
 | Physics | Pymunk, 10 Hz control, PD controller |
