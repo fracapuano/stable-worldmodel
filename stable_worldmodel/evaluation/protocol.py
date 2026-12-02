@@ -31,11 +31,12 @@ class EvaluationTask:
     ``angle_threshold`` and its ``relative``/``action_scale``/``clip_target``
     controls. These options apply to the frozen task evaluation only.
 
-    PushT distance always measures T pose:
-    sqrt(dx**2 + dy**2 + wrapped_angle_degrees**2). Position is in native
-    pixels and angle uses the shortest difference in degrees, giving one
-    pixel and one degree equal weight. Pusher state is excluded from
-    distance; success and full-state restoration are unchanged.
+    Reacher clips each absolute joint error minus tolerance at zero, wrapping
+    only the shoulder, and bounds their L2 norm ``r`` as
+    ``r / (r + threshold)`` (unitless). PushT uses ``vertex_rms_max``, the
+    maximum of the RMS displacement of corresponding T vertices and the
+    pusher's distance to its goal, in pixels. PushT success uses the full
+    pusher/T position error and the wrapped T angle error.
     """
 
     environment_seed: int
