@@ -89,14 +89,14 @@ def _configure(solver, n_envs=3):
 
 @pytest.mark.parametrize('manifest_streams', [False, True])
 def test_eager_path_matches_reference_cem(manifest_streams):
-    kwargs = dict(
-        batch_size=2,
-        num_samples=24,
-        n_steps=4,
-        topk=6,
-        device='cpu',
-        seed=17,
-    )
+    kwargs = {
+        'batch_size': 2,
+        'num_samples': 24,
+        'n_steps': 4,
+        'topk': 6,
+        'device': 'cpu',
+        'seed': 17,
+    }
     reference = CEMSolver(TargetCost(), **kwargs)
     fast = FastCEMSolver(TargetCost(), compile_kernel=False, **kwargs)
     _configure(reference)
@@ -115,6 +115,7 @@ def test_eager_path_matches_reference_cem(manifest_streams):
     assert actual['costs'] == pytest.approx(expected['costs'])
 
 
+@pytest.mark.parametrize('dtype', [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize(
     'seeds, decisions, draws_per_step',
     [
@@ -125,9 +126,11 @@ def test_eager_path_matches_reference_cem(manifest_streams):
     ],
 )
 def test_mirrored_noise_preserves_task_streams(
-    monkeypatch, seeds, decisions, draws_per_step
+    monkeypatch, seeds, decisions, draws_per_step, dtype
 ):
-    solver = FastCEMSolver(TargetCost(), num_samples=8, topk=2, n_steps=3)
+    solver = FastCEMSolver(
+        TargetCost().to(dtype=dtype), num_samples=8, topk=2, n_steps=3
+    )
     _configure(solver)
     # A nonzero slice of the host metadata used by ManyWorlds.
     seeds = np.array([99, *seeds, 33])[:, None]
@@ -166,14 +169,14 @@ def test_unseeded_noise_advances_the_original_generator():
 def test_standard_shooting_cost_automatically_uses_fast_path():
     torch.manual_seed(0)
     model = TinyDynamics()
-    kwargs = dict(
-        batch_size=2,
-        num_samples=24,
-        n_steps=4,
-        topk=6,
-        device='cpu',
-        seed=17,
-    )
+    kwargs = {
+        'batch_size': 2,
+        'num_samples': 24,
+        'n_steps': 4,
+        'topk': 6,
+        'device': 'cpu',
+        'seed': 17,
+    }
     reference = CEMSolver(ShootingCostEvaluator(model, GoalMSE()), **kwargs)
     cost = ShootingCostEvaluator(model, GoalMSE())
     fast = FastCEMSolver(cost, compile_kernel=False, **kwargs)

@@ -1549,6 +1549,18 @@ def test_tensor_metrics_match_full_evaluation_without_reporting(
     def unexpected(*args, **kwargs):
         pytest.fail('tensor-only scoring must skip episode reporting')
 
+    # Compare both reporting paths on one physical outcome. Running GPU
+    # physics twice can introduce variation even with identical controller RNG.
+    rollout = many._rollout_member_plans
+    outcome = None
+
+    def same_rollout(initial_state, actions):
+        nonlocal outcome
+        if outcome is None:
+            outcome = rollout(initial_state, actions)
+        return outcome
+
+    monkeypatch.setattr(many, '_rollout_member_plans', same_rollout)
     try:
         expected = many.evaluate(assigned, **kwargs)
         assert isinstance(expected, many_worlds.ManyWorldsEvaluationResults)
