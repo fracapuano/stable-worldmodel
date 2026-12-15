@@ -35,6 +35,10 @@ _LAZY_ATTRS = {
         'stable_worldmodel.world',
         'ManyWorldsEvaluationResults',
     ),
+    'ManyWorldsTaskMetrics': (
+        'stable_worldmodel.world',
+        'ManyWorldsTaskMetrics',
+    ),
     'World': ('stable_worldmodel.world', 'World'),
     'PlanConfig': ('stable_worldmodel.policy', 'PlanConfig'),
     'SimulatorDynamics': (
@@ -63,6 +67,7 @@ if TYPE_CHECKING:
     from stable_worldmodel.world import (
         ManyWorlds,
         ManyWorldsEvaluationResults,
+        ManyWorldsTaskMetrics,
         World,
     )
 
@@ -70,6 +75,7 @@ __all__ = [
     'DecodedDynamics',
     'ManyWorlds',
     'ManyWorldsEvaluationResults',
+    'ManyWorldsTaskMetrics',
     'PlanConfig',
     'SimulatorDynamics',
     'World',
