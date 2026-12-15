@@ -115,6 +115,54 @@ def test_eager_path_matches_reference_cem(manifest_streams):
     assert actual['costs'] == pytest.approx(expected['costs'])
 
 
+@pytest.mark.parametrize(
+    'seeds, decisions, draws_per_step',
+    [
+        ([11, 22, 11, 22], None, 2),
+        ([11, 22, 11, 22], [4, 5, 4, 5], 2),
+        ([11, 22, 11, 22], [4, 5, 4, 6], 4),
+        ([11, 22, 11, 33], [4, 5, 4, 5], 4),
+    ],
+)
+def test_mirrored_noise_preserves_task_streams(
+    monkeypatch, seeds, decisions, draws_per_step
+):
+    solver = FastCEMSolver(TargetCost(), num_samples=8, topk=2, n_steps=3)
+    _configure(solver)
+    # A nonzero slice of the host metadata used by ManyWorlds.
+    seeds = np.array([99, *seeds, 33])[:, None]
+    if decisions is not None:
+        decisions = np.array([0, *decisions, 0])[:, None]
+    sample = solver._sample_task_candidates
+    expected = torch.stack(
+        [
+            torch.stack([sample(seeds, decisions, i, s) for i in range(1, 5)])
+            for s in range(solver.n_steps)
+        ]
+    )
+    calls = []
+
+    def counted(*args):
+        calls.append(args[-2:])
+        return sample(*args)
+
+    monkeypatch.setattr(solver, '_sample_task_candidates', counted)
+    actual = solver._batch_noise(4, 1, seeds, decisions)
+    assert torch.equal(actual, expected)
+    assert len(calls) == draws_per_step * solver.n_steps
+
+
+def test_unseeded_noise_advances_the_original_generator():
+    solver = FastCEMSolver(TargetCost(), num_samples=8, topk=2, n_steps=3)
+    _configure(solver)
+    state = solver.torch_gen.get_state()
+    expected = solver.sample_noise(4)
+    next_expected = solver.sample_noise(4)
+    solver.torch_gen.set_state(state)
+    assert torch.equal(solver._batch_noise(4, 0, None, None), expected)
+    assert torch.equal(solver.sample_noise(4), next_expected)
+
+
 def test_standard_shooting_cost_automatically_uses_fast_path():
     torch.manual_seed(0)
     model = TinyDynamics()

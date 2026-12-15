@@ -65,6 +65,14 @@ def _equivalent(left: Any, right: Any) -> bool:
 
 
 @dataclass(frozen=True)
+class ManyWorldsTaskMetrics:
+    """Device-resident outcomes in (population, tasks) order."""
+
+    task_successes: torch.Tensor
+    task_final_distances: torch.Tensor
+
+
+@dataclass(frozen=True)
 class ManyWorldsEvaluationResults:
     """Population planner tensors and ordinary per-World evaluation results.
 
@@ -743,7 +751,8 @@ class ManyWorlds:
         population: PopulationModel | None,
         eval_budget: int,
         record: bool,
-    ) -> ManyWorldsEvaluationResults:
+        tensors_only: bool = False,
+    ) -> ManyWorldsEvaluationResults | ManyWorldsTaskMetrics:
         """Plan once and score every full plan in one compiled envX rollout."""
         if record:
             raise ValueError(
@@ -846,6 +855,12 @@ class ManyWorlds:
             score_name, scores = self._score_two_rooms(
                 first_protocol, outcome.successes, outcome.final_distances
             )
+        if tensors_only:
+            return ManyWorldsTaskMetrics(
+                task_successes=outcome.successes,
+                task_final_distances=outcome.final_distances,
+            )
+
         episodes = episodes_from_rollout(protocol, outcome)
         distance_values = outcome.final_distances.detach().cpu().numpy()
 
@@ -897,7 +912,8 @@ class ManyWorlds:
         population: PopulationModel | None = None,
         eval_budget: int | None = None,
         record: bool = False,
-    ) -> ManyWorldsEvaluationResults:
+        tensors_only: bool = False,
+    ) -> ManyWorldsEvaluationResults | ManyWorldsTaskMetrics:
         """Evaluate all Worlds with population-batched FastCEM.
 
         There is no per-World solver call or model loop: CEM, model ranking,
@@ -908,6 +924,10 @@ class ManyWorlds:
         to release the additional task pool used by per-member protocols.
         When constructed with task_pool, task inputs are prepared once and
         selected internally; evaluate receives only the assigned protocols.
+
+        Set ``tensors_only=True`` when training needs just task successes and
+        final distances. This skips host transfers for episode reporting and
+        the construction of per-member evaluation records.
         """
         if self._closed or any(world._closed for world in self.worlds):
             raise RuntimeError('ManyWorlds or its input World is closed')
@@ -957,7 +977,12 @@ class ManyWorlds:
             population=population,
             eval_budget=eval_budget,
             record=record,
+            tensors_only=tensors_only,
         )
 
 
-__all__ = ['ManyWorlds', 'ManyWorldsEvaluationResults']
+__all__ = [
+    'ManyWorlds',
+    'ManyWorldsEvaluationResults',
+    'ManyWorldsTaskMetrics',
+]

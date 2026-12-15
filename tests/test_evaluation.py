@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from importlib.util import find_spec
 
 import numpy as np
@@ -65,6 +66,27 @@ def test_protocol_integrity_checks(tmp_path):
     other = make_protocol(controller_seed=21)
     with pytest.raises(ValueError, match='controller seeds'):
         assert_paired(protocol, other)
+
+
+def test_singleton_skips_duplicate_check_but_retains_key_integrity(
+    monkeypatch,
+):
+    task = make_protocol().tasks[0]
+    legacy = task.to_dict()
+    legacy['task_key'] = task._full_content_key
+    restored = EvaluationTask.from_dict(legacy)
+    assert restored.key == legacy['task_key']
+    assert replace(restored, controller_seed=123).key == task.key
+    with pytest.raises(ValueError, match='duplicate task keys'):
+        replace(
+            make_protocol(), tasks=(task, replace(task, controller_seed=42))
+        )
+
+    def unexpected_hash(self):
+        pytest.fail('a singleton needs no duplicate-key scan')
+
+    monkeypatch.setattr(EvaluationTask, 'key', property(unexpected_hash))
+    assert make_protocol().tasks == (task,)
 
 
 class ZeroPolicy:

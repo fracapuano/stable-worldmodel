@@ -1525,3 +1525,45 @@ def test_task_cache_rejects_wrong_environment_and_duplicate_identities():
             )
     finally:
         world.close()
+
+
+@integration
+@pytest.mark.parametrize('name', ['two-room', 'pusht', 'reacher', 'cube'])
+def test_tensor_metrics_match_full_evaluation_without_reporting(
+    name, monkeypatch
+):
+    if name in ('reacher', 'cube') and DEVICE == 'cpu':
+        pytest.skip('MJX rendering requires CUDA')
+    from stable_worldmodel.world import many_worlds
+
+    pool = protocol(name)
+    assigned = (pool, replace(pool, tasks=pool.tasks[::-1]))
+    world = world_for(pool, pixels=True)
+    solver = attach_policy(world)
+    many = many_worlds.ManyWorlds.from_population(
+        world, population_size=2, task_pool=pool
+    )
+    population = RepeatedPopulation(solver.cost.model, 2)
+    kwargs = {'solver': solver, 'population': population, 'eval_budget': 4}
+
+    def unexpected(*args, **kwargs):
+        pytest.fail('tensor-only scoring must skip episode reporting')
+
+    try:
+        expected = many.evaluate(assigned, **kwargs)
+        assert isinstance(expected, many_worlds.ManyWorldsEvaluationResults)
+        assert len(expected.evaluations) == 2
+        monkeypatch.setattr(many_worlds, 'episodes_from_rollout', unexpected)
+        actual = many.evaluate(assigned, tensors_only=True, **kwargs)
+        assert isinstance(actual, swm.ManyWorldsTaskMetrics)
+        for field in ('task_successes', 'task_final_distances'):
+            torch.testing.assert_close(
+                getattr(actual, field),
+                getattr(expected, field),
+                rtol=0,
+                atol=0,
+            )
+        with pytest.raises(ValueError, match='per-step records'):
+            many.evaluate(assigned, tensors_only=True, record=True, **kwargs)
+    finally:
+        many.close()

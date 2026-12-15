@@ -73,7 +73,10 @@ class EvaluationTask:
         Protocols read from older files retain their historical full-task
         keys. New tasks use the corrected environment-only identity.
         """
-        if self._legacy_key == self._full_content_key:
+        if (
+            self._legacy_key is not None
+            and self._legacy_key == self._full_content_key
+        ):
             return self._legacy_key
         payload = self._content_dict()
         payload.pop('controller_seed')
@@ -120,9 +123,9 @@ class EvaluationTask:
         )
         value['options'] = tuple(value.get('options', {}).items())
         task = cls(**value)
-        if expected_key not in {task.key, task._full_content_key}:
-            raise ValueError('task_key does not match the task contents')
-        if expected_key == task._full_content_key:
+        if expected_key != task.key:
+            if expected_key != task._full_content_key:
+                raise ValueError('task_key does not match the task contents')
             object.__setattr__(task, '_legacy_key', expected_key)
         return task
 
@@ -160,7 +163,9 @@ class EvaluationProtocol:
             raise ValueError('a protocol must contain at least one task')
         if not all(isinstance(task, EvaluationTask) for task in self.tasks):
             raise TypeError('protocol tasks must be EvaluationTask instances')
-        if len(self.task_keys) != len(set(self.task_keys)):
+        # A population can create thousands of one-task protocols per update.
+        # There cannot be duplicate keys in a singleton. Hash larger pools once.
+        if len(self.tasks) > 1 and len(self.tasks) != len(set(self.task_keys)):
             raise ValueError('a protocol may not contain duplicate task keys')
 
     @property

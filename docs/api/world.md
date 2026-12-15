@@ -234,6 +234,16 @@ results.population_backend     # "functional_vmap"
 results.evaluations[0].episodes
 ```
 
+For repeated population scoring, pass `tensors_only=True` to
+`many.evaluate` to skip the per-member episode reports. The returned
+`ManyWorldsTaskMetrics` contains `task_successes` and `task_final_distances`
+on the solver device. Both tensors have shape `(models, tasks)` in input
+order. The ordinary call still returns the full evaluation records.
+
+When both halves of a population have identical controller seeds and
+decision indices, FastCEM reuses the first half's random draws for the
+second half. Each candidate still runs its own model and physical rollout.
+
 The first task-sized Gym pool supplies initial and goal observations. FastCEM
 then plans the complete `horizon * action_block` sequence once and envX
 executes all `population * tasks` plans in one state-only JAX rollout. Plans

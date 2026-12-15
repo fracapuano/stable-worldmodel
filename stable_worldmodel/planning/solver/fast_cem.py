@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import numpy as np
 import torch
 from torch import nn
 
@@ -345,19 +346,33 @@ class FastCEMSolver(CEMSolver):
     def _batch_noise(self, batch_size, start, seeds, decisions):
         if seeds is None:
             return self.sample_noise(batch_size)
-        return torch.stack(
-            [
-                torch.stack(
-                    [
-                        self._sample_task_candidates(
-                            seeds, decisions, task, step
-                        )
-                        for task in range(start, start + batch_size)
-                    ]
-                )
-                for step in range(self.n_steps)
-            ]
+        # ManyWorlds assigns mirrored perturbations the same task streams
+        # in each half. Inspect only host metadata to avoid synchronizing CUDA.
+        mid = start + batch_size // 2
+        end = start + batch_size
+
+        def repeated(values):
+            return (
+                isinstance(values, np.ndarray)
+                and values.dtype.kind in 'iu'
+                and len(values) >= end
+                and np.array_equal(values[start:mid], values[mid:end])
+            )
+
+        mirrored = (
+            batch_size % 2 == 0
+            and repeated(seeds)
+            and (decisions is None or repeated(decisions))
         )
+        tasks = range(start, mid if mirrored else end)
+        steps = []
+        for step in range(self.n_steps):
+            rows = [
+                self._sample_task_candidates(seeds, decisions, task, step)
+                for task in tasks
+            ]
+            steps.append(torch.stack(rows * 2 if mirrored else rows))
+        return torch.stack(steps)
 
     def _run_loop(
         self,
